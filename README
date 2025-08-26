@@ -1,0 +1,78 @@
+# Graph Folder Access Test
+
+This repo contains a simple Python script to verify that your Azure AD application 
+(client credentials flow) can access a specific SharePoint folder using Microsoft Graph.
+
+You can test two methods:
+- **drive-item**: when you have a `driveId` and a folder `itemId`
+- **site-path**: when you have a `siteId` and a folder path (e.g., `Shared Documents/TeamA/Subfolder`)
+
+---
+
+## Setup
+
+1. **Install dependencies**
+
+```bash
+python -m pip install msal requests python-dotenv
+```
+
+2. **Configure environment**
+
+Copy `.env.example` to `.env` and update the following values with those provided by your IT team:
+
+```ini
+TENANT_ID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+CLIENT_ID=yyyyyyyy-yyyy-yyyy-yyyy-yyyyyyyyyyyy
+CLIENT_SECRET=your_client_secret_value_here
+```
+
+3. **Run the script**
+
+### Option A — Using `driveId` + `itemId`
+
+```bash
+python graph_folder_access_test.py --method drive-item --drive-id <DRIVE_ID> --item-id <ITEM_ID>
+```
+
+### Option B — Using `siteId` + folder path
+
+```bash
+python graph_folder_access_test.py --method site-path --site-id <SITE_ID> --path "Shared Documents/Folder/Subfolder"
+```
+
+---
+
+## Expected Results
+
+- **Success:**  
+  - Metadata for the folder (with `name`, `webUrl`, `parentReference`, `folder` object)  
+  - A listing of the first 200 child items inside the folder  
+
+- **Common Errors:**  
+  - `401 Unauthorized`: check tenant/client/secret values; ensure permissions are granted and admin consent given.  
+  - `403 Forbidden`: app is valid, but lacks permission to this site/folder. If using `Sites.Selected`, confirm site-level grant.  
+  - `404 Not Found`: IDs or paths are incorrect, or the folder does not exist.  
+
+The script prints helpful diagnostics to explain each case.
+
+---
+
+## Permission Checklist
+
+- Ensure your Azure AD app has **application permissions** (ideally `Sites.Selected` or `Files.Read.All`).  
+- Ensure **admin consent** has been granted.  
+- If using `Sites.Selected`, a SharePoint admin must explicitly grant site access to the app using PnP.PowerShell:  
+
+```powershell
+Add-PnPAzureADAppSitePermission -AppId <CLIENT_ID> -DisplayName "<Your App>" -Site https://tenant.sharepoint.com/sites/SiteName -Permissions Read
+Grant-PnPAzureADAppSitePermission -AppId <CLIENT_ID> -Site https://tenant.sharepoint.com/sites/SiteName
+```
+
+---
+
+## Verifying IDs
+
+Run the script separately for each folder ID your IT team provided.  
+If the folder metadata and `webUrl` match the expected location, the IDs are correct.  
+If one works and the other doesn’t, the mismatched one is likely the wrong ID.
